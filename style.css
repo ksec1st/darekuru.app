@@ -1667,3 +1667,37 @@ footer { padding: 20px 0 35px; color: var(--muted); text-align: center; font-siz
   border-radius: 14px;
   display: block;
 }
+
+/* ヒーロー背景画像 */
+.hero {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.65),
+      rgba(0, 0, 0, 0.20)
+    ),
+    url("hero-bg.png");
+
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #ffffff;
+}
+
+/* 既存の背景装飾を非表示 */
+.hero::before,
+.hero::after {
+  display: none;
+}
+
+/* 文字色の調整 */
+.hero h2,
+.hero h2 span,
+.hero p {
+  color: #ffffff;
+}
+
+.hero h2,
+.hero p {
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
