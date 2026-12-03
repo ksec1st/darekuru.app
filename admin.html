@@ -1,0 +1,456 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>管理者｜だれくる</title>
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="stylesheet" href="admin.css">
+</head>
+
+<body>
+
+<header class="header">
+  <div class="header-inner">
+    <div class="brand">
+      <img src="favicon.png" alt="だれくる">
+      <div>
+        <p>DAREKURU ADMINISTRATION</p>
+        <h1>だれくる 管理者</h1>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <a href="index.html" class="button outline">一般画面</a>
+      <button id="logout-button" class="button outline hidden">
+        ログアウト
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- 管理者ログイン -->
+
+  <section id="login-section" class="login-card card">
+    <div class="login-icon">🔐</div>
+    <p class="eyebrow">ADMIN LOGIN</p>
+    <h2>管理者ログイン</h2>
+    <p class="muted">管理者PINを入力してください。</p>
+
+    <form id="login-form">
+      <label for="admin-pin">管理者PIN</label>
+      <input
+        type="password"
+        id="admin-pin"
+        placeholder="管理者PIN"
+        autocomplete="current-password"
+        required
+      >
+      <button type="submit" class="button primary wide">
+        ログイン
+      </button>
+    </form>
+
+    <div id="login-message" class="message" role="alert"></div>
+  </section>
+
+  <!-- 管理者ダッシュボード -->
+
+  <div id="dashboard" class="hidden">
+
+    <section class="admin-hero">
+      <p class="eyebrow">ADMIN DASHBOARD</p>
+      <h2>管理ダッシュボード</h2>
+      <p>生徒・日程・参加状況を一括管理できます。</p>
+    </section>
+
+    <div class="dashboard-summary">
+      <div class="summary-card">
+        <span>登録生徒</span>
+        <strong id="total-members">—</strong>
+        <small>人</small>
+      </div>
+
+      <div class="summary-card">
+        <span>登録日程</span>
+        <strong id="total-events">—</strong>
+        <small>件</small>
+      </div>
+
+      <div class="summary-card">
+        <span>出欠登録</span>
+        <strong id="total-attendance">—</strong>
+        <small>件</small>
+      </div>
+
+      <div class="summary-card">
+        <span>欠席連絡</span>
+        <strong id="total-absence">—</strong>
+        <small>件</small>
+      </div>
+    </div>
+
+    <!-- タブ -->
+
+    <nav class="admin-tabs">
+      <button class="tab-button active" data-tab="members">
+        <span>👥</span>生徒管理
+      </button>
+
+      <button class="tab-button" data-tab="statistics">
+        <span>📊</span>参加率
+      </button>
+
+      <button class="tab-button" data-tab="events">
+        <span>📅</span>日程管理
+      </button>
+
+      <button class="tab-button" data-tab="absence">
+        <span>📩</span>欠席連絡
+      </button>
+    </nav>
+
+    <div id="admin-message" class="message" role="status"></div>
+
+    <!-- 生徒管理 -->
+
+    <section id="tab-members" class="tab-panel card">
+
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">MEMBER MANAGEMENT</p>
+          <h2>生徒管理</h2>
+          <p>生徒の新規登録・編集・削除ができます。</p>
+        </div>
+      </div>
+
+      <form id="member-add-form" class="sub-card">
+        <h3>新規生徒の追加</h3>
+
+        <div class="member-add-row">
+          <div>
+            <label for="new-member-name">生徒氏名</label>
+            <input id="new-member-name" maxlength="100"
+              placeholder="生徒氏名を入力" required>
+          </div>
+
+          <div>
+            <label for="new-member-affiliation">所属</label>
+            <select id="new-member-affiliation">
+              <option value="生徒会">生徒会</option>
+              <option value="KSV">KSV</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="button primary wide" type="submit">
+          ＋ 生徒を追加
+        </button>
+      </form>
+
+      <div class="section-heading list-heading">
+        <h3>登録済み生徒</h3>
+        <span id="member-list-count" class="count-badge">0人</span>
+      </div>
+
+      <div class="filter-row">
+        <input id="member-search" placeholder="名前で検索">
+        <select id="member-filter">
+          <option value="">すべての所属</option>
+          <option value="生徒会">生徒会</option>
+          <option value="KSV">KSV</option>
+          <option value="未設定">未設定</option>
+        </select>
+      </div>
+
+      <div id="member-list" class="item-list"></div>
+    </section>
+
+    <!-- 参加率 -->
+
+    <section id="tab-statistics" class="tab-panel card hidden">
+
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ATTENDANCE ANALYTICS</p>
+          <h2>生徒別参加率</h2>
+          <p>開催済みイベントの回答状況を確認できます。</p>
+        </div>
+      </div>
+
+      <div class="sub-card">
+        <div class="two-columns">
+          <div>
+            <label for="stats-from">集計開始日</label>
+            <input type="date" id="stats-from">
+          </div>
+          <div>
+            <label for="stats-to">集計終了日</label>
+            <input type="date" id="stats-to">
+          </div>
+        </div>
+
+        <div class="quick-actions">
+          <button class="button outline" data-period="all">
+            全期間
+          </button>
+          <button class="button outline" data-period="year">
+            今年
+          </button>
+          <button class="button outline" data-period="month">
+            今月
+          </button>
+        </div>
+
+        <button id="stats-refresh" class="button primary wide">
+          集計する
+        </button>
+      </div>
+
+      <div class="statistics-summary">
+        <div class="summary-card">
+          <span>全体参加率</span>
+          <strong id="average-participation">—</strong>
+        </div>
+        <div class="summary-card">
+          <span>全体回答率</span>
+          <strong id="average-response">—</strong>
+        </div>
+      </div>
+
+      <div class="filter-row">
+        <select id="stats-affiliation">
+          <option value="">すべての所属</option>
+          <option value="生徒会">生徒会</option>
+          <option value="KSV">KSV</option>
+          <option value="未設定">未設定</option>
+        </select>
+
+        <select id="stats-sort">
+          <option value="high">参加率が高い順</option>
+          <option value="low">参加率が低い順</option>
+          <option value="unanswered">未回答が多い順</option>
+          <option value="response">回答率が高い順</option>
+          <option value="name">名前順</option>
+        </select>
+      </div>
+
+      <div class="chart-legend">
+        <span><i class="legend-yes"></i>参加可能</span>
+        <span><i class="legend-no"></i>参加不可</span>
+        <span><i class="legend-empty"></i>未回答</span>
+      </div>
+
+      <div id="statistics-list" class="item-list"></div>
+
+      <p class="small-note">
+        ※ 参加率は参加可能回答の割合です。
+        実際の当日出席率とは異なります。
+      </p>
+    </section>
+
+    <!-- 日程管理 -->
+
+    <section id="tab-events" class="tab-panel card hidden">
+
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">EVENT MANAGEMENT</p>
+          <h2>日程管理</h2>
+          <p>イベントとGoogle Chat通知を管理します。</p>
+        </div>
+
+        <button id="add-event-button" class="button primary">
+          ＋ 新規日程追加
+        </button>
+      </div>
+
+      <div id="event-list" class="item-list"></div>
+
+      <hr>
+
+      <div class="section-heading">
+        <div>
+          <h3>Google Chat通知履歴</h3>
+          <p>自動通知・手動通知の送信記録</p>
+        </div>
+
+        <button id="history-refresh" class="button outline">
+          更新
+        </button>
+      </div>
+
+      <div id="notification-history" class="item-list"></div>
+    </section>
+
+    <!-- 欠席連絡 -->
+
+    <section id="tab-absence" class="tab-panel card hidden">
+
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ABSENCE REPORTS</p>
+          <h2>当日欠席連絡</h2>
+          <p>生徒から送信された欠席連絡を確認できます。</p>
+        </div>
+
+        <button id="absence-refresh" class="button outline">
+          更新
+        </button>
+      </div>
+
+      <div id="absence-list" class="item-list"></div>
+    </section>
+
+  </div>
+
+</main>
+
+<!-- 生徒編集モーダル -->
+
+<dialog id="member-modal" class="modal">
+  <form id="member-edit-form">
+    <div class="modal-heading">
+      <div>
+        <p class="eyebrow">EDIT MEMBER</p>
+        <h2>生徒情報を編集</h2>
+      </div>
+      <button type="button" class="close-button"
+        data-close="member-modal">×</button>
+    </div>
+
+    <input type="hidden" id="edit-member-old-name">
+
+    <label for="edit-member-name">生徒氏名</label>
+    <input id="edit-member-name" maxlength="100" required>
+
+    <label for="edit-member-affiliation">所属</label>
+    <select id="edit-member-affiliation">
+      <option value="生徒会">生徒会</option>
+      <option value="KSV">KSV</option>
+    </select>
+
+    <div class="modal-actions">
+      <button type="button" class="button outline"
+        data-close="member-modal">キャンセル</button>
+      <button type="submit" class="button primary">保存する</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 日程追加・編集モーダル -->
+
+<dialog id="event-modal" class="modal event-modal">
+  <form id="event-form">
+
+    <div class="modal-heading">
+      <div>
+        <p class="eyebrow">EVENT SCHEDULE</p>
+        <h2 id="event-modal-title">新規日程追加</h2>
+      </div>
+      <button type="button" class="close-button"
+        data-close="event-modal">×</button>
+    </div>
+
+    <input type="hidden" id="edit-event-id">
+
+    <label for="event-title">イベント名</label>
+    <input id="event-title" maxlength="150"
+      placeholder="例：第1回オープンキャンパス" required>
+
+    <label for="event-date">開催日</label>
+    <input type="date" id="event-date" required>
+
+    <div class="deadline-box">
+      <span>出欠登録締切日（自動設定）</span>
+      <strong id="event-deadline-preview">開催日を選択してください</strong>
+    </div>
+
+    <div class="notification-settings">
+
+      <div class="section-heading">
+        <div>
+          <h3>🔔 Google Chat通知</h3>
+          <p>通知する日を複数登録できます。</p>
+        </div>
+
+        <label class="switch">
+          <input type="checkbox" id="notification-enabled" checked
+            aria-label="Google Chat通知を有効にする">
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+
+      <div id="notification-options">
+
+        <label for="notification-time">通知時刻（日本時間）</label>
+        <input type="time" id="notification-time" value="09:00">
+
+        <label for="notification-date">通知日を追加</label>
+
+        <div class="notification-add-row">
+          <input type="date" id="notification-date">
+          <button type="button" id="add-notification-date"
+            class="button primary">＋ 追加</button>
+        </div>
+
+        <div class="quick-actions">
+          <button type="button" class="button outline"
+            data-offset="-14">開催14日前</button>
+          <button type="button" class="button outline"
+            data-offset="-10">開催10日前</button>
+          <button type="button" class="button outline"
+            data-offset="-7">締切当日</button>
+          <button type="button" class="button outline"
+            data-offset="-3">開催3日前</button>
+          <button type="button" class="button outline"
+            data-offset="-1">開催前日</button>
+          <button type="button" class="button outline"
+            data-offset="0">開催当日</button>
+        </div>
+
+        <div class="section-heading list-heading">
+          <h3>登録する通知日</h3>
+          <span id="notification-date-count" class="count-badge">0件</span>
+        </div>
+
+        <div id="selected-notification-dates" class="item-list"></div>
+
+        <div class="notification-info">
+          通知にはイベント名・開催日・出欠締切・回答率・
+          未回答者一覧（所属別）が含まれます。
+        </div>
+
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="button outline"
+        data-close="event-modal">キャンセル</button>
+      <button type="submit" class="button primary">保存する</button>
+    </div>
+
+  </form>
+</dialog>
+
+<!-- 処理中表示 -->
+
+<div id="loading-overlay" class="loading-overlay hidden">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <p>処理しています…</p>
+  </div>
+</div>
+
+<footer>
+  <p>KyotoShoei OC STAFF SYSTEM</p>
+  <span>Made by Mellena Studio</span>
+</footer>
+
+<script src="admin.js"></script>
+</body>
+</html>
