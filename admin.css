@@ -1067,3 +1067,186 @@ footer p {
     transition-duration: .01ms !important;
   }
 }
+
+
+/* ==================================================
+   管理者・一括出欠登録
+================================================== */
+
+/* 管理者タブを5列に変更 */
+
+.admin-tabs {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+/* 一括選択ボタン */
+
+.bulk-selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* 生徒一覧 */
+
+.bulk-member-list {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.bulk-group {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.bulk-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #f4f7fb;
+  border-bottom: 1px solid var(--line);
+}
+
+.bulk-group-header.student {
+  background: #ffffdd;
+  color: #382c02;
+}
+
+.bulk-group-header.ksv {
+  background: #d9eaff;
+  color: #174b80;
+}
+
+.bulk-group-header strong {
+  font-size: 14px;
+}
+
+.bulk-group-header label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.bulk-group-members {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+
+.bulk-member-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  transition: .15s;
+}
+
+.bulk-member-option:hover {
+  border-color: var(--blue);
+  background: #f8fbff;
+}
+
+.bulk-member-option.selected {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+
+.bulk-member-option input,
+.bulk-group-header input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+
+.bulk-member-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.bulk-member-name {
+  font-size: 14px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.bulk-current-answer {
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.bulk-current-answer.yes {
+  background: #e8f7ef;
+  color: #087449;
+}
+
+.bulk-current-answer.no {
+  background: #fff0f0;
+  color: #b72e3b;
+}
+
+.bulk-current-answer.empty {
+  background: #eef1f5;
+  color: #718096;
+}
+
+/* 登録フォーム */
+
+.bulk-answer-card {
+  margin-top: 20px;
+}
+
+.bulk-warning {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid #f0d39b;
+  border-radius: 10px;
+  background: #fff7e6;
+  color: #805300;
+  font-size: 12px;
+}
+
+/* スマートフォン */
+
+@media (max-width: 650px) {
+
+  .admin-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .bulk-group-members {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bulk-selection-actions .button {
+    flex: 1;
+    font-size: 12px;
+  }
+
+  .bulk-member-option {
+    padding: 12px 10px;
+  }
+
+}
