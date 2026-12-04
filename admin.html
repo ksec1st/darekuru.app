@@ -96,23 +96,31 @@
 
     <!-- タブ -->
 
-    <nav class="admin-tabs">
-      <button class="tab-button active" data-tab="members">
-        <span>👥</span>生徒管理
-      </button>
+    
+<nav class="admin-tabs">
 
-      <button class="tab-button" data-tab="statistics">
-        <span>📊</span>参加率
-      </button>
+  <button class="tab-button active" data-tab="members">
+    <span>👥</span>生徒管理
+  </button>
 
-      <button class="tab-button" data-tab="events">
-        <span>📅</span>日程管理
-      </button>
+  <button class="tab-button" data-tab="statistics">
+    <span>📊</span>参加率
+  </button>
 
-      <button class="tab-button" data-tab="absence">
-        <span>📩</span>欠席連絡
-      </button>
-    </nav>
+  <button class="tab-button" data-tab="events">
+    <span>📅</span>日程管理
+  </button>
+
+  <button class="tab-button" data-tab="attendance">
+    <span>📝</span>出欠登録
+  </button>
+
+  <button class="tab-button" data-tab="absence">
+    <span>📩</span>欠席連絡
+  </button>
+
+</nav>
+
 
     <div id="admin-message" class="message" role="status"></div>
 
@@ -206,6 +214,22 @@
           </button>
         </div>
 
+        
+<label for="stats-event-scope">
+  集計対象イベント
+</label>
+
+<select id="stats-event-scope">
+  <option value="completed">
+    開催済みイベントのみ
+  </option>
+
+  <option value="all">
+    開催予定を含む全イベント
+  </option>
+</select>
+
+        
         <button id="stats-refresh" class="button primary wide">
           集計する
         </button>
@@ -287,6 +311,129 @@
       <div id="notification-history" class="item-list"></div>
     </section>
 
+
+<!-- 管理者専用・一括出欠登録 -->
+
+<section id="tab-attendance"
+  class="tab-panel card hidden">
+
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">BULK ATTENDANCE</p>
+      <h2>一括出欠登録</h2>
+      <p>
+        複数の生徒の出欠をまとめて登録・修正できます。
+      </p>
+    </div>
+  </div>
+
+  <div class="sub-card">
+
+    <label for="bulk-event">
+      対象イベント
+    </label>
+
+    <select id="bulk-event">
+      <option value="">
+        イベントを選択してください
+      </option>
+    </select>
+
+    <p class="small-note">
+      ※ 開催終了後・締切後のイベントも登録できます。
+    </p>
+
+  </div>
+
+  <div class="section-heading">
+
+    <h3>対象生徒</h3>
+
+    <span id="bulk-selected-count"
+      class="count-badge">
+      0人選択中
+    </span>
+
+  </div>
+
+  <div class="bulk-selection-actions">
+
+    <button type="button"
+      id="bulk-select-all"
+      class="button outline">
+      全員選択
+    </button>
+
+    <button type="button"
+      id="bulk-select-none"
+      class="button outline">
+      選択解除
+    </button>
+
+    <button type="button"
+      id="bulk-select-unanswered"
+      class="button outline">
+      未回答者のみ
+    </button>
+
+  </div>
+
+  <div id="bulk-member-list"
+    class="bulk-member-list">
+  </div>
+
+  <div class="sub-card bulk-answer-card">
+
+    <h3>登録する出欠状況</h3>
+
+    <label for="bulk-answer">
+      参加可否
+    </label>
+
+    <select id="bulk-answer">
+      <option value="yes">
+        ○ 参加可能
+      </option>
+
+      <option value="no">
+        × 参加不可
+      </option>
+
+      <option value="empty">
+        未回答に戻す
+      </option>
+    </select>
+
+    <div id="bulk-time-area">
+
+      <label for="bulk-time">
+        参加可能時間
+      </label>
+
+      <select id="bulk-time">
+        <option value="終日">終日</option>
+        <option value="午前まで">午前まで</option>
+        <option value="午後から">午後から</option>
+      </select>
+
+    </div>
+
+    <div class="bulk-warning">
+      選択した生徒の回答が上書きされます。
+      選択していない生徒の回答は変更されません。
+    </div>
+
+    <button type="button"
+      id="bulk-submit"
+      class="button primary wide">
+      選択した生徒の出欠を一括登録
+    </button>
+
+  </div>
+
+</section>
+
+    
     <!-- 欠席連絡 -->
 
     <section id="tab-absence" class="tab-panel card hidden">
