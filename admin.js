@@ -1258,22 +1258,43 @@ async function loadAbsenceReports() {
   renderAbsenceReports();
 }
 
+
 function renderAbsenceReports() {
 
   const container = $("absence-list");
 
   if (!absenceReports.length) {
+
     container.innerHTML =
       emptyState("現在、欠席連絡はありません。");
+
     return;
+
   }
 
-  container.innerHTML = absenceReports.map(report => `
+  container.innerHTML = absenceReports.map(
+    (report, index) => `
+
     <article class="absence-item">
 
-      <h3>${escapeHtml(report.name || "氏名不明")}</h3>
+      <div class="section-heading">
+
+        <h3>
+          ${escapeHtml(report.name || "氏名不明")}
+        </h3>
+
+        <button
+          type="button"
+          class="button danger"
+          data-delete-absence="${index}"
+        >
+          🗑 削除
+        </button>
+
+      </div>
 
       <div class="event-meta">
+
         所属：${escapeHtml(
           report.affiliation ||
           members.find(m =>
@@ -1281,16 +1302,25 @@ function renderAbsenceReports() {
           )?.affiliation ||
           "未設定"
         )}
+
         <br>
-        日程：${escapeHtml(report.eventTitle || "")}
+
+        日程：${escapeHtml(
+          report.eventTitle || ""
+        )}
+
         <br>
+
         開催日：${escapeHtml(
           formatDate(report.eventDate)
         )}
+
         <br>
+
         送信日時：${escapeHtml(
           formatTimestamp(report.submittedAt)
         )}
+
       </div>
 
       <strong>欠席理由</strong>
@@ -1300,7 +1330,30 @@ function renderAbsenceReports() {
       </div>
 
     </article>
+
   `).join("");
+
+  // 削除ボタンのイベント設定
+  container
+    .querySelectorAll("[data-delete-absence]")
+    .forEach(button => {
+
+      button.addEventListener("click", () => {
+
+        const index = Number(
+          button.dataset.deleteAbsence
+        );
+
+        const report = absenceReports[index];
+
+        if (report) {
+          deleteAbsenceReport(report);
+        }
+
+      });
+
+    });
+
 }
 
 /* ==================================================
@@ -2045,5 +2098,91 @@ async function submitBulkAttendance() {
   });
 
   updateBulkSelectionCount();
+
+}
+
+
+/* ==================================================
+   当日欠席連絡削除
+================================================== */
+
+async function deleteAbsenceReport(report) {
+
+  if (busy) return;
+
+  if (!report || !report.id) {
+
+    showMessage(
+      "欠席連絡IDが見つかりません。",
+      "error"
+    );
+
+    return;
+
+  }
+
+  // 削除確認
+  const confirmed = window.confirm(
+
+    "以下の欠席連絡を削除しますか？\n\n" +
+
+    `氏名：${report.name || "氏名不明"}\n` +
+
+    `日程：${report.eventTitle || "日程不明"}\n` +
+
+    `開催日：${report.eventDate || ""}\n` +
+
+    `欠席理由：${report.reason || "記載なし"}\n\n` +
+
+    "削除した欠席連絡は元に戻せません。"
+
+  );
+
+  if (!confirmed) return;
+
+  await runTask(async () => {
+
+    // 管理者専用APIで削除
+    const result = await adminApi(
+      "deleteAbsenceReport",
+      {
+        id: report.id
+      }
+    );
+
+    // 画面上のデータからも削除
+    absenceReports = absenceReports.filter(
+      item => item.id !== report.id
+    );
+
+    // 欠席連絡件数を更新
+    $("total-absence").textContent =
+      absenceReports.length;
+
+    // 一覧を再描画
+    renderAbsenceReports();
+
+    try {
+
+      // Firebaseから最新データを取得
+      await loadAbsenceReports();
+
+      showMessage(
+        result.message ||
+        "欠席連絡を削除しました。"
+      );
+
+    } catch (error) {
+
+      showMessage(
+        "削除は完了しましたが、" +
+        "最新データの取得に失敗しました。" +
+        "ページを再読み込みしてください。",
+        "error"
+      );
+
+    }
+
+  });
 
 }
