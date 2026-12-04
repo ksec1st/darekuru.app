@@ -25,6 +25,7 @@ const $ = id => document.getElementById(id);
 
 document.addEventListener("DOMContentLoaded", () => {
   setupEvents();
+  setupBulkAttendance();
 });
 
 function setupEvents() {
@@ -240,6 +241,12 @@ function logoutAdmin() {
 
   adminPin = "";
 
+  bulkSelectedMembers.clear();
+
+$("bulk-event").replaceChildren();
+$("bulk-member-list").replaceChildren();
+$("bulk-selected-count").textContent = "0人選択中";
+
   members = [];
   events = [];
   participants = [];
@@ -308,7 +315,8 @@ async function refreshDashboard() {
     }, 0);
 
   renderMembers();
-  renderEvents();
+renderEvents();
+renderBulkAttendance();
 
   const results = await Promise.allSettled([
     loadAbsenceReports(),
@@ -362,9 +370,26 @@ async function switchTab(tab) {
     await runTask(loadNotificationHistory);
   }
 
-  if (tab === "absence") {
-    await runTask(loadAbsenceReports);
-  }
+  if (tab === "attendance") {
+
+  await runTask(async () => {
+
+    // 最新の回答状況を取得
+    const result = await adminApi("getAdminData");
+
+    members = result.members || [];
+    events = result.dates || [];
+    participants = result.participants || [];
+
+    renderBulkAttendance();
+
+  });
+
+}
+
+if (tab === "absence") {
+  await runTask(loadAbsenceReports);
+}
 }
 
 /* ==================================================
@@ -546,10 +571,14 @@ async function deleteMember(member) {
    参加率集計
 ================================================== */
 
+
 async function loadStatistics() {
 
   const from = $("stats-from").value;
   const to = $("stats-to").value;
+
+  const includeUpcoming =
+    $("stats-event-scope").value === "all";
 
   if (from && to && from > to) {
     showMessage(
@@ -563,7 +592,11 @@ async function loadStatistics() {
 
     const result = await adminApi(
       "getMemberStatistics",
-      { from, to }
+      {
+        from,
+        to,
+        includeUpcoming
+      }
     );
 
     statistics = result.statistics || [];
@@ -571,6 +604,7 @@ async function loadStatistics() {
     renderStatistics();
 
   });
+
 }
 
 function setStatisticsPeriod(period) {
@@ -1460,4 +1494,556 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+
+/* ==================================================
+   管理者専用・一括出欠登録
+================================================== */
+
+let bulkSelectedMembers = new Set();
+
+
+/* 初期化 */
+
+function setupBulkAttendance() {
+
+  $("bulk-event").addEventListener(
+    "change",
+    () => {
+
+      bulkSelectedMembers.clear();
+      renderBulkMembers();
+
+    }
+  );
+
+  $("bulk-select-all").addEventListener(
+    "click",
+    () => {
+
+      bulkSelectedMembers = new Set(
+        members.map(member => member.id)
+      );
+
+      renderBulkMembers();
+
+    }
+  );
+
+  $("bulk-select-none").addEventListener(
+    "click",
+    () => {
+
+      bulkSelectedMembers.clear();
+      renderBulkMembers();
+
+    }
+  );
+
+  $("bulk-select-unanswered").addEventListener(
+    "click",
+    () => {
+
+      const eventId = $("bulk-event").value;
+
+      if (!eventId) {
+        showMessage(
+          "イベントを選択してください。",
+          "error"
+        );
+        return;
+      }
+
+      bulkSelectedMembers = new Set(
+
+        members
+          .filter(member =>
+            !getBulkCurrentAnswer(
+              member.id,
+              eventId
+            )
+          )
+          .map(member => member.id)
+
+      );
+
+      renderBulkMembers();
+
+    }
+  );
+
+  $("bulk-answer").addEventListener(
+    "change",
+    updateBulkAnswerVisibility
+  );
+
+  $("bulk-submit").addEventListener(
+    "click",
+    submitBulkAttendance
+  );
+
+  $("stats-event-scope").addEventListener(
+    "change",
+    loadStatistics
+  );
+
+}
+
+
+/* 対象イベント一覧 */
+
+function renderBulkAttendance() {
+
+  const select = $("bulk-event");
+  const previousValue = select.value;
+  const today = japanToday();
+
+  select.replaceChildren();
+
+  const placeholder =
+    document.createElement("option");
+
+  placeholder.value = "";
+  placeholder.textContent =
+    "イベントを選択してください";
+
+  select.appendChild(placeholder);
+
+  events.forEach(event => {
+
+    const option =
+      document.createElement("option");
+
+    option.value = event.id;
+
+    const completed =
+      event.date < today
+        ? "【終了済み】"
+        : event.date === today
+          ? "【本日開催】"
+          : "【開催予定】";
+
+    option.textContent =
+      `${completed} ${event.date} ${event.title}`;
+
+    select.appendChild(option);
+
+  });
+
+  if (
+    events.some(event =>
+      event.id === previousValue
+    )
+  ) {
+    select.value = previousValue;
+  } else {
+    bulkSelectedMembers.clear();
+  }
+
+  // 削除済み生徒の選択を除外
+  const validIds = new Set(
+    members.map(member => member.id)
+  );
+
+  bulkSelectedMembers = new Set(
+    [...bulkSelectedMembers].filter(id =>
+      validIds.has(id)
+    )
+  );
+
+  renderBulkMembers();
+  updateBulkAnswerVisibility();
+
+}
+
+
+/* 現在の出欠回答を取得 */
+
+function getBulkCurrentAnswer(memberId, eventId) {
+
+  const person = participants.find(
+    item => item.id === memberId
+  );
+
+  return person?.answers?.[eventId] || "";
+
+}
+
+
+/* 回答表示ラベル */
+
+function getBulkAnswerLabel(answer) {
+
+  if (answer.startsWith("○")) {
+
+    const time = answer.split("|")[1] || "終日";
+
+    return {
+      label: `○ 参加可能・${time}`,
+      className: "yes"
+    };
+
+  }
+
+  if (answer === "×") {
+
+    return {
+      label: "× 参加不可",
+      className: "no"
+    };
+
+  }
+
+  return {
+    label: "未回答",
+    className: "empty"
+  };
+
+}
+
+
+/* 所属別生徒一覧 */
+
+function renderBulkMembers() {
+
+  const container = $("bulk-member-list");
+  const eventId = $("bulk-event").value;
+
+  container.replaceChildren();
+
+  if (!eventId) {
+
+    container.innerHTML =
+      emptyState("対象イベントを選択してください。");
+
+    updateBulkSelectionCount();
+    return;
+
+  }
+
+  if (!members.length) {
+
+    container.innerHTML =
+      emptyState("登録済み生徒がいません。");
+
+    updateBulkSelectionCount();
+    return;
+
+  }
+
+  const groups = [
+    "生徒会",
+    "KSV",
+    "未設定"
+  ];
+
+  groups.forEach(group => {
+
+    const groupMembers = members.filter(
+      member =>
+        normalizeAffiliation(member.affiliation) === group
+    );
+
+    if (!groupMembers.length) return;
+
+    const groupClass =
+      group === "生徒会"
+        ? "student"
+        : group === "KSV"
+          ? "ksv"
+          : "";
+
+    const section =
+      document.createElement("div");
+
+    section.className = "bulk-group";
+
+    const allSelected = groupMembers.every(
+      member =>
+        bulkSelectedMembers.has(member.id)
+    );
+
+    section.innerHTML = `
+      <div class="bulk-group-header ${groupClass}">
+
+        <strong>
+          ${escapeHtml(group)}
+          （${groupMembers.length}人）
+        </strong>
+
+        <label>
+          <input type="checkbox"
+            class="bulk-group-checkbox"
+            ${allSelected ? "checked" : ""}>
+          所属全員
+        </label>
+
+      </div>
+
+      <div class="bulk-group-members"></div>
+    `;
+
+    const groupCheckbox =
+      section.querySelector(
+        ".bulk-group-checkbox"
+      );
+
+    groupCheckbox.indeterminate =
+      !allSelected &&
+      groupMembers.some(member =>
+        bulkSelectedMembers.has(member.id)
+      );
+
+    groupCheckbox.addEventListener(
+      "change",
+      () => {
+
+        groupMembers.forEach(member => {
+
+          if (groupCheckbox.checked) {
+            bulkSelectedMembers.add(member.id);
+          } else {
+            bulkSelectedMembers.delete(member.id);
+          }
+
+        });
+
+        renderBulkMembers();
+
+      }
+    );
+
+    const list = section.querySelector(
+      ".bulk-group-members"
+    );
+
+    groupMembers.forEach(member => {
+
+      const currentAnswer =
+        getBulkCurrentAnswer(
+          member.id,
+          eventId
+        );
+
+      const status =
+        getBulkAnswerLabel(currentAnswer);
+
+      const selected =
+        bulkSelectedMembers.has(member.id);
+
+      const label =
+        document.createElement("label");
+
+      label.className =
+        `bulk-member-option${selected ? " selected" : ""}`;
+
+      label.innerHTML = `
+        <input type="checkbox"
+          ${selected ? "checked" : ""}>
+
+        <div class="bulk-member-info">
+
+          <span class="bulk-member-name">
+            ${escapeHtml(member.name)}
+          </span>
+
+          <span class="bulk-current-answer ${status.className}">
+            ${escapeHtml(status.label)}
+          </span>
+
+        </div>
+      `;
+
+      const checkbox =
+        label.querySelector("input");
+
+      checkbox.addEventListener(
+        "change",
+        () => {
+
+          if (checkbox.checked) {
+            bulkSelectedMembers.add(member.id);
+          } else {
+            bulkSelectedMembers.delete(member.id);
+          }
+
+          renderBulkMembers();
+
+        }
+      );
+
+      list.appendChild(label);
+
+    });
+
+    container.appendChild(section);
+
+  });
+
+  updateBulkSelectionCount();
+
+}
+
+
+/* 選択人数表示 */
+
+function updateBulkSelectionCount() {
+
+  const count = bulkSelectedMembers.size;
+  const hasEvent = !!$("bulk-event").value;
+
+  $("bulk-selected-count").textContent =
+    `${count}人選択中`;
+
+  $("bulk-submit").textContent =
+    `${count}人の出欠を一括登録`;
+
+  const disabled = !hasEvent || count === 0;
+
+  $("bulk-submit").disabled = disabled;
+
+  // 読み込み終了時にも正しい状態を維持
+  if (busy) {
+    $("bulk-submit").dataset.previousDisabled =
+      String(disabled);
+    $("bulk-submit").disabled = true;
+  }
+
+}
+
+
+/* 参加可能時間の表示切り替え */
+
+function updateBulkAnswerVisibility() {
+
+  const yes =
+    $("bulk-answer").value === "yes";
+
+  $("bulk-time-area").classList.toggle(
+    "hidden",
+    !yes
+  );
+
+}
+
+
+/* 一括出欠登録 */
+
+async function submitBulkAttendance() {
+
+  if (busy) return;
+
+  const eventId = $("bulk-event").value;
+
+  const event = events.find(
+    item => item.id === eventId
+  );
+
+  if (!event) {
+
+    showMessage(
+      "イベントを選択してください。",
+      "error"
+    );
+
+    return;
+
+  }
+
+  const memberIds = [
+    ...bulkSelectedMembers
+  ];
+
+  if (!memberIds.length) {
+
+    showMessage(
+      "対象生徒を選択してください。",
+      "error"
+    );
+
+    return;
+
+  }
+
+  const answerType =
+    $("bulk-answer").value;
+
+  let answer = "";
+  let answerLabel = "未回答に戻す";
+
+  if (answerType === "yes") {
+
+    const time = $("bulk-time").value;
+
+    answer = `○|${time}`;
+    answerLabel = `○ 参加可能（${time}）`;
+
+  } else if (answerType === "no") {
+
+    answer = "×";
+    answerLabel = "× 参加不可";
+
+  }
+
+  const selectedNames = members
+    .filter(member =>
+      memberIds.includes(member.id)
+    )
+    .map(member => member.name)
+    .join("、");
+
+  const confirmed = window.confirm(
+
+    "以下の内容で一括登録しますか？\n\n" +
+
+    `イベント：${event.title}\n` +
+    `開催日：${event.date}\n` +
+    `対象人数：${memberIds.length}人\n` +
+    `対象生徒：${selectedNames}\n` +
+    `登録内容：${answerLabel}\n\n` +
+
+    "選択した生徒の回答が上書きされます。"
+
+  );
+
+  if (!confirmed) return;
+
+  await runTask(async () => {
+
+    const result = await adminApi(
+      "adminBulkAttendance",
+      {
+        eventId,
+        memberIds,
+        answer
+      }
+    );
+
+    bulkSelectedMembers.clear();
+
+    try {
+
+      // 最新のデータを再取得
+      await refreshDashboard();
+
+      showMessage(
+        result.message ||
+        "一括出欠登録が完了しました。"
+      );
+
+    } catch (error) {
+
+      showMessage(
+        "登録は完了しましたが、画面の更新に失敗しました。" +
+        "ページを再読み込みしてください。",
+        "error"
+      );
+
+    }
+
+  });
+
+  updateBulkSelectionCount();
+
 }
