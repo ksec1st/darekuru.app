@@ -13,11 +13,61 @@ let answers = {};
 let adminPin = "";
 let messageTimer = null;
 
+
 document.addEventListener("DOMContentLoaded", () => {
+
   setupEvents();
   loadData();
-  setInterval(() => { if (eventDates.length) renderNextEventTicket(); }, 60000);
+
+  let lastDisplayDate = japanToday();
+
+  setInterval(() => {
+
+    const today = japanToday();
+
+    // 日本時間で日付が変わった場合
+    if (today !== lastDisplayDate) {
+
+      lastDisplayDate = today;
+
+      // 終了済みイベントを除外
+      eventDates = eventDates.filter(
+        event => event.date >= today
+      );
+
+      // 終了済みイベントの入力途中回答を除外
+      const validIds = new Set(
+        eventDates.map(event => event.id)
+      );
+
+      Object.keys(answers).forEach(id => {
+
+        if (!validIds.has(id)) {
+          delete answers[id];
+        }
+
+      });
+
+      // 一般画面を再描画
+      renderNextEventTicket();
+      renderDateList();
+      renderAbsenceForm();
+      renderParticipants();
+      renderSummary();
+      loadAttendanceDates();
+
+      loadData();
+
+    } else if (eventDates.length) {
+
+      renderNextEventTicket();
+
+    }
+
+  }, 60000);
+
 });
+
 
 /* ==================================================
    イベント設定
@@ -103,7 +153,9 @@ async function loadData() {
   try {
     const result = await apiGet({ action: "getAll" });
 
-    eventDates = result.dates || [];
+    eventDates = (result.dates || []).filter(
+  event => event.date >= japanToday()
+);
     members = result.members || [];
     participantsData = result.participants || [];
 
