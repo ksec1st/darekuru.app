@@ -13,61 +13,33 @@ let answers = {};
 let adminPin = "";
 let messageTimer = null;
 
-
 document.addEventListener("DOMContentLoaded", () => {
-
   setupEvents();
   loadData();
-
-  let lastDisplayDate = japanToday();
-
+  let displayDate = japanToday();
   setInterval(() => {
-
     const today = japanToday();
-
-    // 日本時間で日付が変わった場合
-    if (today !== lastDisplayDate) {
-
-      lastDisplayDate = today;
-
-      // 終了済みイベントを除外
-      eventDates = eventDates.filter(
-        event => event.date >= today
-      );
-
-      // 終了済みイベントの入力途中回答を除外
-      const validIds = new Set(
-        eventDates.map(event => event.id)
-      );
-
-      Object.keys(answers).forEach(id => {
-
-        if (!validIds.has(id)) {
-          delete answers[id];
-        }
-
-      });
-
-      // 一般画面を再描画
-      renderNextEventTicket();
+    if (today !== displayDate) {
+      displayDate = today;
+      eventDates = eventDates.filter(event => event.date >= today);
+      const validIds = new Set(eventDates.map(event => String(event.id)));
+      Object.keys(answers).forEach(id => { if (!validIds.has(id)) delete answers[id]; });
+      // 入力中の参加可能時間を保持
+      const times = new Map([...document.querySelectorAll('.attendance-time-select')].map(el => [el.dataset.date, el.value]));
       renderDateList();
+      document.querySelectorAll('.attendance-time-select').forEach(el => { if (times.has(el.dataset.date)) el.value = times.get(el.dataset.date); });
       renderAbsenceForm();
       renderParticipants();
       renderSummary();
       loadAttendanceDates();
-
-      loadData();
-
-    } else if (eventDates.length) {
-
-      renderNextEventTicket();
-
     }
-
+    renderNextEventTicket();
   }, 60000);
-
+  document.getElementById("absence-date")?.addEventListener("change", updateAbsenceReception);
+  setInterval(updateAbsenceReception, 1000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) updateAbsenceReception(); });
+  updateAbsenceReception();
 });
-
 
 /* ==================================================
    イベント設定
@@ -153,9 +125,7 @@ async function loadData() {
   try {
     const result = await apiGet({ action: "getAll" });
 
-    eventDates = (result.dates || []).filter(
-  event => event.date >= japanToday()
-);
+    eventDates = (result.dates || []).filter(event => event.date >= japanToday());
     members = result.members || [];
     participantsData = result.participants || [];
 
@@ -1326,6 +1296,42 @@ function formatVoteDeadline(dateString) {
 /* ==================================================
    欠席連絡フォーム・管理者一覧
 ================================================== */
+let absenceSubmitting = false;
+
+function getAbsenceReception(eventDate, now = Date.now()) {
+  const end = Date.parse(eventDate + "T08:00:00+09:00");
+  const start = end - 14 * 60 * 60 * 1000;
+  return { start, end, isOpen: now >= start && now < end, isBefore: now < start };
+}
+
+function updateAbsenceReception() {
+  const select = document.getElementById("absence-date");
+  const button = document.getElementById("absence-submit-button");
+  if (!select || !button) return;
+  let status = document.getElementById("absence-reception-status");
+  if (!status) {
+    status = document.createElement("div");
+    status.id = "absence-reception-status";
+    status.style.cssText = "margin:12px 0;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.7;font-weight:700;white-space:pre-line";
+    button.before(status);
+  }
+  const event = eventDates.find(item => String(item.id) === select.value);
+  const reception = event ? getAbsenceReception(event.date) : null;
+  button.disabled = absenceSubmitting || !reception?.isOpen;
+  let text = "受付時間：開催前日18:00 ～ 当日08:00\n対象の日程を選択してください。";
+  let background = "#edf4ff", color = "#123b70";
+  if (reception && Number.isFinite(reception.end)) {
+    const format = new Intl.DateTimeFormat("ja-JP", {timeZone:"Asia/Tokyo",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+    if (reception.isOpen) { text = "🟢 現在、欠席連絡を受付中です。"; background = "#e8f7ef"; color = "#16845b"; }
+    else if (reception.isBefore) { text = "🕒 まだ受付時間になっていません。"; background = "#fff7e6"; color = "#805300"; }
+    else { text = "🔒 欠席連絡の受付は終了しました。"; background = "#fff0f0"; color = "#c33d4b"; }
+    text += "\n受付期間：" + format.format(reception.start) + " ～ " + format.format(reception.end);
+  }
+  if (status.textContent !== text) status.textContent = text;
+  status.style.background = background;
+  status.style.color = color;
+}
+
 function renderAbsenceForm() {
   const nameSelect = document.getElementById("absence-name");
   const dateSelect = document.getElementById("absence-date");
@@ -1344,8 +1350,10 @@ function renderAbsenceForm() {
   });
   if ([...nameSelect.options].some(o => o.value === oldName)) nameSelect.value = oldName;
   if ([...dateSelect.options].some(o => o.value === oldDate)) dateSelect.value = oldDate;
+  updateAbsenceReception();
 }
 async function submitAbsenceReport() {
+  if (absenceSubmitting) return;
   const name = document.getElementById("absence-name")?.value || "";
   const dateId = document.getElementById("absence-date")?.value || "";
   const reasonField = document.getElementById("absence-reason");
@@ -1356,7 +1364,14 @@ async function submitAbsenceReport() {
     if (message) message.textContent = "名前・日程・欠席理由をすべて入力してください。";
     return;
   }
-  if (button) button.disabled = true;
+  const event = eventDates.find(item => String(item.id) === dateId);
+  if (!event || !getAbsenceReception(event.date).isOpen) {
+    if (message) message.textContent = "現在は欠席連絡の受付時間外です。";
+    updateAbsenceReception();
+    return;
+  }
+  absenceSubmitting = true;
+  updateAbsenceReception();
   try {
     await apiPost({ action: "submitAbsenceReport", name, dateId, reason });
     if (message) message.textContent = "欠席連絡を送信しました。";
@@ -1364,7 +1379,8 @@ async function submitAbsenceReport() {
   } catch (error) {
     if (message) message.textContent = error.message || "送信に失敗しました。";
   } finally {
-    if (button) button.disabled = false;
+    absenceSubmitting = false;
+    updateAbsenceReception();
   }
 }
 async function loadAdminAbsenceReports() {
