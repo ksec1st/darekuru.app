@@ -75,6 +75,14 @@ function setupEvents() {
     "change", updateEventDeadline
   );
 
+  $("event-deadline-manual").addEventListener(
+    "change", updateEventDeadline
+  );
+
+  $("event-deadline").addEventListener(
+    "change", updateEventDeadline
+  );
+
   $("notification-enabled").addEventListener(
     "change", updateNotificationVisibility
   );
@@ -807,7 +815,7 @@ function renderEvents() {
       ? settings.dates
       : [];
 
-    const deadline = shiftDate(event.date, -7);
+    const deadline = event.deadline || shiftDate(event.date, -7);
 
     const notificationRows = dates.map(date => {
 
@@ -934,6 +942,17 @@ function openEventModal(event = null) {
   $("event-title").value = event?.title || "";
   $("event-date").value = event?.date || "";
 
+  const automaticDeadline = event?.date
+    ? shiftDate(event.date, -7)
+    : "";
+  const savedDeadline = event?.deadline || automaticDeadline;
+  const hasManualDeadline = !!event &&
+    !!event.deadline && event.deadline !== automaticDeadline;
+
+  $("event-deadline-manual").checked = hasManualDeadline;
+  $("event-deadline").value = savedDeadline;
+  $("event-deadline").disabled = !hasManualDeadline;
+
   $("notification-enabled").checked =
     event
       ? event.notifications?.enabled === true
@@ -959,19 +978,33 @@ function openEventModal(event = null) {
 function updateEventDeadline() {
 
   const eventDate = $("event-date").value;
+  const manual = $("event-deadline-manual").checked;
+  const deadlineInput = $("event-deadline");
 
   $("notification-date").max = eventDate;
+  deadlineInput.max = eventDate;
+  deadlineInput.disabled = !manual;
 
   if (!eventDate) {
     $("event-deadline-preview").textContent =
       "開催日を選択してください";
+    if (!manual) deadlineInput.value = "";
     return;
   }
 
-  const deadline = shiftDate(eventDate, -7);
+  const automaticDeadline = shiftDate(eventDate, -7);
+
+  if (!manual) {
+    deadlineInput.value = automaticDeadline;
+  } else if (!deadlineInput.value) {
+    deadlineInput.value = automaticDeadline;
+  }
+
+  const selectedDeadline = deadlineInput.value || automaticDeadline;
+  const label = manual ? "手動設定" : "自動設定（7日前）";
 
   $("event-deadline-preview").textContent =
-    `${formatDate(deadline)} 23:59まで`;
+    `${formatDate(selectedDeadline)} 23:59まで（${label}）`;
 
   renderNotificationDates();
 }
@@ -1076,6 +1109,7 @@ async function saveEvent(event) {
   const id = $("edit-event-id").value;
   const title = $("event-title").value.trim();
   const date = $("event-date").value;
+  const deadline = $("event-deadline").value || shiftDate(date, -7);
 
   const enabled = $("notification-enabled").checked;
 
@@ -1084,6 +1118,16 @@ async function saveEvent(event) {
 
   if (!title || !date) {
     alert("イベント名と開催日を入力してください。");
+    return;
+  }
+
+  if (!deadline) {
+    alert("投票締切日を設定してください。");
+    return;
+  }
+
+  if (deadline > date) {
+    alert("投票締切日は開催日以前に設定してください。");
     return;
   }
 
@@ -1105,6 +1149,7 @@ async function saveEvent(event) {
         id,
         title,
         date,
+        deadline,
         notifications: {
           enabled,
           time,

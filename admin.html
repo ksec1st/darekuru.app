@@ -515,8 +515,14 @@
     <input type="date" id="event-date" required>
 
     <div class="deadline-box">
-      <span>出欠登録締切日（自動設定）</span>
+      <span>出欠登録締切日</span>
       <strong id="event-deadline-preview">開催日を選択してください</strong>
+      <label for="event-deadline-manual" style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:650">
+        <input type="checkbox" id="event-deadline-manual" style="width:auto;min-height:0">
+        締切日を手動で設定する
+      </label>
+      <input type="date" id="event-deadline" disabled style="margin-top:8px">
+      <small>手動設定をOFFにすると、開催日の7日前に自動設定されます。締切時刻は23:59（日本時間）です。</small>
     </div>
 
     <div class="notification-settings">

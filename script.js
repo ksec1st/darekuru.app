@@ -228,8 +228,8 @@ function renderDateList() {
 
     const currentAnswer = answers[event.id] || "";
     const selectedTime = eventTimeFromAnswer(currentAnswer);
-    const closed = isVoteClosed(event.date);
-    const deadline = getVoteDeadline(event.date);
+    const closed = isVoteClosed(event.date, event.deadline);
+    const deadline = getVoteDeadline(event.date, event.deadline);
 
     item.innerHTML = `
       <div class="date-name">
@@ -388,7 +388,7 @@ async function submitAnswer() {
   }
 
   const lateEvents = eventDates.filter(event =>
-    isVoteClosed(event.date) && Object.prototype.hasOwnProperty.call(selectedAnswers, event.id)
+    isVoteClosed(event.date, event.deadline) && Object.prototype.hasOwnProperty.call(selectedAnswers, event.id)
   );
 
   if (lateEvents.length > 0) {
@@ -1276,15 +1276,18 @@ function japanToday() {
     timeZone: "Asia/Tokyo", year: "numeric", month: "2-digit", day: "2-digit"
   }).format(new Date());
 }
-function getVoteDeadline(dateString) {
+function getVoteDeadline(dateString, manualDeadline = "") {
+  const manual = String(manualDeadline || "");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(manual)) return manual;
+
   const match = String(dateString || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return "";
   const date = new Date(Date.UTC(+match[1], +match[2] - 1, +match[3]));
   date.setUTCDate(date.getUTCDate() - VOTE_CLOSE_DAYS);
   return date.toISOString().slice(0, 10);
 }
-function isVoteClosed(dateString) {
-  const deadline = getVoteDeadline(dateString);
+function isVoteClosed(dateString, manualDeadline = "") {
+  const deadline = getVoteDeadline(dateString, manualDeadline);
   return !deadline || japanToday() > deadline;
 }
 function formatVoteDeadline(dateString) {
@@ -1435,7 +1438,7 @@ function renderNextEventTicket() {
     return;
   }
   const remaining = day(next.date) - day(today);
-  const deadline = getVoteDeadline(next.date);
+  const deadline = getVoteDeadline(next.date, next.deadline);
   const left = day(deadline) - day(today);
   set("ticket-title",next.title);
   set("ticket-date",next.date.replace(/-/g,"."));
