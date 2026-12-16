@@ -514,6 +514,14 @@
     <label for="event-date">開催日</label>
     <input type="date" id="event-date" required>
 
+    <label for="event-eligible-affiliation">出欠回答できる所属</label>
+    <select id="event-eligible-affiliation" required>
+      <option value="both">生徒会・KSV（両方）</option>
+      <option value="生徒会">生徒会のみ</option>
+      <option value="KSV">KSVのみ</option>
+    </select>
+    <small>回答対象外の所属には投票欄を表示せず、通知の回答率・未回答者にも含めません。</small>
+
     <div class="deadline-box">
       <span>出欠登録締切日</span>
       <strong id="event-deadline-preview">開催日を選択してください</strong>

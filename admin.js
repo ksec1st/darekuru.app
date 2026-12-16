@@ -816,6 +816,12 @@ function renderEvents() {
       : [];
 
     const deadline = event.deadline || shiftDate(event.date, -7);
+    const eligibleAffiliations = Array.isArray(event.eligibleAffiliations)
+      ? event.eligibleAffiliations
+      : ["生徒会", "KSV"];
+    const audienceLabel = eligibleAffiliations.length === 1
+      ? `${eligibleAffiliations[0]}のみ`
+      : "生徒会・KSV（両方）";
 
     const notificationRows = dates.map(date => {
 
@@ -862,6 +868,8 @@ function renderEvents() {
           開催日：${escapeHtml(formatDate(event.date))}
           <br>
           出欠締切：${escapeHtml(formatDate(deadline))} 23:59
+          <br>
+          回答対象：${escapeHtml(audienceLabel)}
         </div>
 
         <div class="event-notifications">
@@ -941,6 +949,14 @@ function openEventModal(event = null) {
   $("edit-event-id").value = event?.id || "";
   $("event-title").value = event?.title || "";
   $("event-date").value = event?.date || "";
+
+  const eligibleAffiliations = Array.isArray(event?.eligibleAffiliations)
+    ? event.eligibleAffiliations
+    : ["生徒会", "KSV"];
+  $("event-eligible-affiliation").value =
+    eligibleAffiliations.length === 1
+      ? eligibleAffiliations[0]
+      : "both";
 
   const automaticDeadline = event?.date
     ? shiftDate(event.date, -7)
@@ -1110,6 +1126,10 @@ async function saveEvent(event) {
   const title = $("event-title").value.trim();
   const date = $("event-date").value;
   const deadline = $("event-deadline").value || shiftDate(date, -7);
+  const audience = $("event-eligible-affiliation").value;
+  const eligibleAffiliations = audience === "both"
+    ? ["生徒会", "KSV"]
+    : [audience];
 
   const enabled = $("notification-enabled").checked;
 
@@ -1150,6 +1170,7 @@ async function saveEvent(event) {
         title,
         date,
         deadline,
+        eligibleAffiliations,
         notifications: {
           enabled,
           time,
@@ -1626,8 +1647,12 @@ function setupBulkAttendance() {
     "click",
     () => {
 
+      const event = events.find(item => item.id === $("bulk-event").value);
+      const eligible = getAdminEventEligibleAffiliations(event);
       bulkSelectedMembers = new Set(
-        members.map(member => member.id)
+        members
+          .filter(member => eligible.includes(member.affiliation))
+          .map(member => member.id)
       );
 
       renderBulkMembers();
@@ -1663,10 +1688,10 @@ function setupBulkAttendance() {
 
         members
           .filter(member =>
-            !getBulkCurrentAnswer(
-              member.id,
-              eventId
-            )
+            getAdminEventEligibleAffiliations(
+              events.find(item => item.id === eventId)
+            ).includes(member.affiliation) &&
+            !getBulkCurrentAnswer(member.id, eventId)
           )
           .map(member => member.id)
 
@@ -1807,6 +1832,15 @@ function getBulkAnswerLabel(answer) {
 }
 
 
+/* イベントごとの回答対象所属 */
+function getAdminEventEligibleAffiliations(event) {
+  if (!Array.isArray(event?.eligibleAffiliations) || !event.eligibleAffiliations.length) {
+    return ["生徒会", "KSV"];
+  }
+  const result = event.eligibleAffiliations.filter(value => ["生徒会", "KSV"].includes(value));
+  return result.length ? result : ["生徒会", "KSV"];
+}
+
 /* 所属別生徒一覧 */
 
 function renderBulkMembers() {
@@ -1836,11 +1870,9 @@ function renderBulkMembers() {
 
   }
 
-  const groups = [
-    "生徒会",
-    "KSV",
-    "未設定"
-  ];
+  const selectedEvent = events.find(event => event.id === eventId);
+  const eligibleAffiliations = getAdminEventEligibleAffiliations(selectedEvent);
+  const groups = eligibleAffiliations;
 
   groups.forEach(group => {
 

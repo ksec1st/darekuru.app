@@ -63,6 +63,14 @@ function setupEvents() {
   onClickIfExists("absence-submit-button", submitAbsenceReport);
   onClickIfExists("absence-refresh-button", loadAdminAbsenceReports);
 
+  const memberSelect = document.getElementById("name");
+  if (memberSelect) {
+    memberSelect.addEventListener("change", () => {
+      answers = {};
+      renderDateList();
+    });
+  }
+
   const attendanceSelect =
     document.getElementById("attendance-date-select");
 
@@ -207,6 +215,31 @@ function renderMemberSelect() {
 }
 
 /* ==================================================
+   日程回答対象所属
+================================================== */
+
+function getEventEligibleAffiliations(event) {
+  const saved = event?.eligibleAffiliations;
+  if (!Array.isArray(saved) || !saved.length) {
+    return ["生徒会", "KSV"];
+  }
+  const allowed = saved.filter(value => ["生徒会", "KSV"].includes(value));
+  return allowed.length ? allowed : ["生徒会", "KSV"];
+}
+
+function memberCanAnswerEvent(member, event) {
+  return !!member &&
+    getEventEligibleAffiliations(event).includes(member.affiliation || "未設定");
+}
+
+function selectedMemberRecord() {
+  const name = document.getElementById("name")?.value || "";
+  return members.find(member =>
+    (typeof member === "string" ? member : member.name) === name
+  ) || null;
+}
+
+/* ==================================================
    日程回答欄
 ================================================== */
 
@@ -216,13 +249,24 @@ function renderDateList() {
 
   container.innerHTML = "";
 
+  const selectedMember = selectedMemberRecord();
+  const visibleEvents = selectedMember
+    ? eventDates.filter(event => memberCanAnswerEvent(selectedMember, event))
+    : eventDates;
+
   if (!eventDates.length) {
     container.innerHTML =
       '<div class="loading">現在、登録されている日程はありません。</div>';
     return;
   }
 
+  if (selectedMember && !visibleEvents.length) {
+    container.textContent = "この日程には、あなたの所属が回答できる投票はありません。";
+    return;
+  }
+
   eventDates.forEach(event => {
+    if (selectedMember && !memberCanAnswerEvent(selectedMember, event)) return;
     const item = document.createElement("div");
     item.className = "date-item";
 
@@ -299,6 +343,14 @@ function renderDateList() {
       notice.textContent = "締切後投票が可能です。登録・変更した場合は必ずGoogle Chatでも連絡してください。";
       item.querySelector(".date-answer-controls").appendChild(notice);
     }
+    if (!selectedMember) {
+      item.querySelectorAll(".choice-button, .attendance-time-select")
+        .forEach(control => { control.disabled = true; });
+      const notice = document.createElement("div");
+      notice.className = "vote-closed-message";
+      notice.textContent = "先に名前を選択してください。所属に応じて回答可能な日程が表示されます。";
+      item.querySelector(".date-answer-controls").appendChild(notice);
+    }
     container.appendChild(item);
   });
 
@@ -360,8 +412,15 @@ async function submitAnswer() {
   }
 
   const selectedAnswers = {};
+  const selectedMember = selectedMemberRecord();
+
+  if (!selectedMember) {
+    showMessage("名前を選択してください。", "error");
+    return;
+  }
 
   eventDates.forEach(event => {
+    if (!memberCanAnswerEvent(selectedMember, event)) return;
     const answer = answers[event.id];
 
     if (answer === "×") {
@@ -424,6 +483,7 @@ async function submitAnswer() {
 
     const select = document.getElementById("name");
     if (select) select.value = name;
+    renderDateList();
   } catch (error) {
     console.error(error);
     showMessage(
@@ -489,7 +549,10 @@ function renderParticipants() {
       const td = document.createElement("td");
       const value = person.answers?.[event.id] || "";
 
-      if (value === "○" || value.startsWith("○|")) {
+      if (!memberCanAnswerEvent(person, event)) {
+        td.textContent = "対象外";
+        td.className = "answer-empty";
+      } else if (value === "○" || value.startsWith("○|")) {
         td.textContent = value.startsWith("○|")
           ? `○（${value.slice(2)}）`
           : "○";
@@ -527,6 +590,7 @@ function renderSummary() {
 
   eventDates.forEach(event => {
     const count = participantsData.filter(person => {
+      if (!memberCanAnswerEvent(person, event)) return false;
       const value = person.answers?.[event.id] || "";
       return value === "○" || value.startsWith("○|");
     }).length;
@@ -584,6 +648,7 @@ function updateAttendanceView() {
   if (!select) return;
 
   const dateId = select.value;
+  const selectedEvent = eventDates.find(event => String(event.id) === String(dateId));
 
   const yes = [];
   const no = [];
@@ -607,6 +672,7 @@ function updateAttendanceView() {
   }
 
   participantsData.forEach(person => {
+    if (selectedEvent && !memberCanAnswerEvent(person, selectedEvent)) return;
     const value = person.answers?.[dateId] || "";
 
     answeredNames.add(person.name);
@@ -632,6 +698,7 @@ function updateAttendanceView() {
 
   // 一度も回答を登録していないメンバーも未回答に含める
   members.forEach(member => {
+    if (selectedEvent && !memberCanAnswerEvent(member, selectedEvent)) return;
     if (!answeredNames.has(typeof member === "string" ? member : member.name)) {
       unanswered.push(member);
     }
